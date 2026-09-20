@@ -200,13 +200,35 @@
 </style>
 </head>
 <body>
+
+<div id="authOverlay" style="
+  position:fixed;inset:0;z-index:9999;
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;">
+  <div style="width:100%;max-width:320px;">
+    <div style="text-align:center;margin-bottom:18px;">
+      <div style="width:44px;height:44px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;color:var(--amber);font-weight:700;font-size:18px;margin:0 auto 10px;">🔒</div>
+      <div style="font-size:14.5px;color:var(--text);font-weight:600;">กรอกรหัสพนักงาน</div>
+    </div>
+    <input type="password" id="authInput" placeholder="รหัสพนักงาน" style="
+      width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+      font-family:'IBM Plex Sans Thai',sans-serif;font-size:14px;padding:11px 12px;border-radius:8px;outline:none;text-align:center;">
+    <div id="authError" style="display:none;color:#ff6b6b;font-size:12px;text-align:center;margin-top:8px;">รหัสพนักงานคุณผิดหรือยังไม่ถูกเพิ่มเข้าให้ใช้งาน</div>
+    <div id="authSuccess" style="display:none;color:var(--green);font-size:12px;text-align:center;margin-top:8px;">กรอกรหัสพนักงานถูก</div>
+    <button id="authSubmit" style="
+      width:100%;margin-top:12px;padding:12px;border-radius:9px;border:none;
+      background:var(--amber);color:#04160c;font-weight:600;font-size:14.5px;cursor:pointer;">เข้าใช้งาน</button>
+  </div>
+</div>
+
 <div class="wrap">
 
   <div class="ticket-head">
     <div class="glyph">＃</div>
     <div style="flex:1;">
-      <h1>ข้อความนัดหมายเข้าซ่อม</h1>
-      <p>กรอกข้อมูล → คัดลอกส่งได้เลย</p>
+      <h1>เครื่องมือแจ้งงาน CP Retailink</h1>
+      <p>เลือกประเภทงาน → กรอกข้อมูล → คัดลอกส่งได้เลย</p>
     </div>
     <button id="themeToggle" title="สลับโหมดมืด/สว่าง" style="
       width:38px;height:38px;border-radius:8px;
@@ -215,8 +237,15 @@
       display:flex;align-items:center;justify-content:center;">🌙</button>
   </div>
 
+  <!-- MENU -->
+  <div class="card" data-step="เลือกประเภทงาน" id="menuCard">
+    <button class="btn btn-primary" id="menuAppt" style="margin-top:0;">นัดหมายเข้าซ่อม</button>
+    <button class="btn btn-primary" id="menuReturn">แจ้งคืนงาน</button>
+    <button class="btn btn-primary" id="menuLogt">ขอเปิด LOG T</button>
+  </div>
+
   <!-- FORM -->
-  <div class="card" data-step="01 · กรอกข้อมูล" id="formCard">
+  <div class="card hidden" data-step="01 · กรอกข้อมูล" id="formCard">
 
     <label class="field">
       <div class="lbl"><span>Service Request</span><span class="tag">Ref No.</span></div>
@@ -280,6 +309,7 @@
       <button class="btn btn-ghost" id="resetBtn">ล้างฟอร์ม / กรอกใหม่</button>
       <button class="btn btn-primary" id="genBtn">สร้างข้อความนัดหมาย</button>
     </div>
+    <button class="btn btn-ghost" id="backBtnAppt">← กลับเมนูหลัก</button>
   </div>
 
   <!-- OUTPUT -->
@@ -290,6 +320,167 @@
       <button class="btn btn-primary" id="copyBtn">คัดลอกข้อความ</button>
     </div>
     <button class="btn btn-ghost" id="newBtn">กรอกรายการใหม่ (ล้างฟอร์ม)</button>
+    <button class="btn btn-ghost" id="backBtnApptOut">← กลับเมนูหลัก</button>
+  </div>
+
+  <!-- RETURN JOB FORM -->
+  <div class="card hidden" data-step="01 · แจ้งคืนงาน" id="returnFormCard">
+
+    <label class="field">
+      <div class="lbl"><span>Service Request</span><span class="tag">Ref No.</span></div>
+      <input type="text" id="r_refno" placeholder="เช่น U657598">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>ชื่อสาขา</span><span class="tag">รหัสสาขา - ชื่อสาขา</span></div>
+      <div class="combo">
+        <div class="suggest-wrap">
+          <input type="text" id="r_custcode" placeholder="รหัสสาขา" autocomplete="off">
+          <div class="suggest-list hidden" id="rCustSuggest"></div>
+        </div>
+        <div class="suggest-wrap">
+          <input type="text" id="r_branch" placeholder="ชื่อสาขา" autocomplete="off">
+          <div class="suggest-list hidden" id="rBranchSuggest"></div>
+        </div>
+      </div>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>รายละเอียดงาน</span></div>
+      <textarea id="r_detail" placeholder="รายละเอียดงาน"></textarea>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>ปัญหาที่พบ</span></div>
+      <textarea id="r_problem" placeholder="ปัญหาที่พบ"></textarea>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>อุปกรณ์</span></div>
+      <input type="text" id="r_equipment" placeholder="อุปกรณ์">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>คืนงานเนื่องจาก</span></div>
+      <textarea id="r_reason" placeholder="คืนงานเนื่องจาก"></textarea>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>เจ้าหน้าที่ผู้รับเรื่อง</span></div>
+      <input type="text" id="r_officer" placeholder="ชื่อเจ้าหน้าที่ผู้รับเรื่อง">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>เบอร์โทรศัพท์ ผู้รับเรื่อง</span></div>
+      <input type="text" id="r_officerphone" placeholder="เบอร์โทรศัพท์">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>ชื่อช่างผู้ดำเนินการ</span></div>
+      <input type="text" id="r_tech" placeholder="ชื่อช่างผู้ดำเนินการ">
+    </label>
+
+    <div class="copybar">
+      <button class="btn btn-ghost" id="resetBtnReturn">ล้างฟอร์ม / กรอกใหม่</button>
+      <button class="btn btn-primary" id="genBtnReturn">สร้างข้อความแจ้งคืนงาน</button>
+    </div>
+    <button class="btn btn-ghost" id="backBtnReturn">← กลับเมนูหลัก</button>
+  </div>
+
+  <!-- RETURN JOB OUTPUT -->
+  <div class="card hidden" data-step="02 · ข้อความพร้อมส่ง" id="returnOutCard">
+    <div class="out-box" id="returnOutBox"></div>
+    <div class="copybar">
+      <button class="btn btn-ghost" id="editBtnReturn">← แก้ไขข้อมูล</button>
+      <button class="btn btn-primary" id="copyBtnReturn">คัดลอกข้อความ</button>
+    </div>
+    <button class="btn btn-ghost" id="newBtnReturn">กรอกรายการใหม่ (ล้างฟอร์ม)</button>
+    <button class="btn btn-ghost" id="backBtnReturnOut">← กลับเมนูหลัก</button>
+  </div>
+
+  <!-- LOG T FORM -->
+  <div class="card hidden" data-step="01 · ขอเปิด LOG T" id="logtFormCard">
+
+    <label class="field">
+      <div class="lbl"><span>ภาค</span></div>
+      <input type="text" id="l_zone" value="03">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>แจ้งปิดงาน Log U</span></div>
+      <input type="text" id="l_logu" placeholder="เช่น U657598">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>เพื่อแจ้งเปิด Log T</span></div>
+      <input type="text" id="l_logtpurpose" placeholder="รายละเอียดการขอเปิด Log T">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>ชื่อสาขา</span><span class="tag">รหัสสาขา - ชื่อสาขา</span></div>
+      <div class="combo">
+        <div class="suggest-wrap">
+          <input type="text" id="l_custcode" placeholder="รหัสสาขา" autocomplete="off">
+          <div class="suggest-list hidden" id="lCustSuggest"></div>
+        </div>
+        <div class="suggest-wrap">
+          <input type="text" id="l_branch" placeholder="ชื่อสาขา" autocomplete="off">
+          <div class="suggest-list hidden" id="lBranchSuggest"></div>
+        </div>
+      </div>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>รายละเอียดงาน</span></div>
+      <textarea id="l_detail" placeholder="รายละเอียดงาน"></textarea>
+    </label>
+
+    <div class="row2">
+      <label class="field">
+        <div class="lbl"><span>จะเข้าดำเนินการภายในวันที่</span></div>
+        <input type="date" id="l_duedate">
+      </label>
+      <label class="field">
+        <div class="lbl"><span>วันที่เข้าดำเนินการ</span></div>
+        <input type="date" id="l_actiondate">
+      </label>
+    </div>
+
+    <label class="field">
+      <div class="lbl"><span>ผู้รับเรื่อง</span></div>
+      <input type="text" id="l_receiver" placeholder="ชื่อผู้รับเรื่อง">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>เบอร์โทรศัพท์</span></div>
+      <input type="text" id="l_phone" placeholder="เบอร์โทรศัพท์">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>SLA</span></div>
+      <select id="l_sla">
+        <option value="S1">S1</option>
+        <option value="S2">S2</option>
+        <option value="S3" selected>S3</option>
+      </select>
+    </label>
+
+    <div class="copybar">
+      <button class="btn btn-ghost" id="resetBtnLogt">ล้างฟอร์ม / กรอกใหม่</button>
+      <button class="btn btn-primary" id="genBtnLogt">สร้างข้อความขอเปิด LOG T</button>
+    </div>
+    <button class="btn btn-ghost" id="backBtnLogt">← กลับเมนูหลัก</button>
+  </div>
+
+  <!-- LOG T OUTPUT -->
+  <div class="card hidden" data-step="02 · ข้อความพร้อมส่ง" id="logtOutCard">
+    <div class="out-box" id="logtOutBox"></div>
+    <div class="copybar">
+      <button class="btn btn-ghost" id="editBtnLogt">← แก้ไขข้อมูล</button>
+      <button class="btn btn-primary" id="copyBtnLogt">คัดลอกข้อความ</button>
+    </div>
+    <button class="btn btn-ghost" id="newBtnLogt">กรอกรายการใหม่ (ล้างฟอร์ม)</button>
+    <button class="btn btn-ghost" id="backBtnLogtOut">← กลับเมนูหลัก</button>
   </div>
 
 </div>
@@ -301,6 +492,53 @@
 <div class="toast" id="toast">คัดลอกแล้ว</div>
 
 <script>
+// ---- Password gate ----
+// Change these values to whatever passwords you want to allow (add/remove as needed).
+const APP_PASSWORDS = ["0000", "1111"];
+const AUTH_KEY = 'nat_appt_authed';
+
+const authOverlay = document.getElementById('authOverlay');
+const authInput = document.getElementById('authInput');
+const authError = document.getElementById('authError');
+const authSuccess = document.getElementById('authSuccess');
+const authSubmit = document.getElementById('authSubmit');
+
+function isAuthed(){
+  try{ return localStorage.getItem(AUTH_KEY) === 'yes'; }
+  catch(e){ return false; }
+}
+
+function setAuthed(){
+  try{ localStorage.setItem(AUTH_KEY, 'yes'); } catch(e){ /* ignore */ }
+}
+
+function tryUnlock(){
+  if(APP_PASSWORDS.includes(authInput.value)){
+    setAuthed();
+    authError.style.display = 'none';
+    authSuccess.style.display = 'block';
+    authInput.disabled = true;
+    authSubmit.disabled = true;
+    setTimeout(() => { authOverlay.style.display = 'none'; }, 700);
+  } else {
+    authSuccess.style.display = 'none';
+    authError.style.display = 'block';
+    authInput.value = '';
+    authInput.focus();
+  }
+}
+
+if(isAuthed()){
+  authOverlay.style.display = 'none';
+} else {
+  authInput.focus();
+}
+
+authSubmit.addEventListener('click', tryUnlock);
+authInput.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') tryUnlock();
+});
+
 const themeToggle = document.getElementById('themeToggle');
 const THEME_KEY = 'nat_appt_theme';
 
@@ -329,6 +567,28 @@ themeToggle.addEventListener('click', () => {
 
 const formCard = document.getElementById('formCard');
 const outCard = document.getElementById('outCard');
+const menuCard = document.getElementById('menuCard');
+const returnFormCard = document.getElementById('returnFormCard');
+const returnOutCard = document.getElementById('returnOutCard');
+const logtFormCard = document.getElementById('logtFormCard');
+const logtOutCard = document.getElementById('logtOutCard');
+
+const allCards = [menuCard, formCard, outCard, returnFormCard, returnOutCard, logtFormCard, logtOutCard];
+
+function showOnly(card){
+  allCards.forEach(c => c.classList.add('hidden'));
+  card.classList.remove('hidden');
+  card.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+document.getElementById('menuAppt').addEventListener('click', () => showOnly(formCard));
+document.getElementById('menuReturn').addEventListener('click', () => showOnly(returnFormCard));
+document.getElementById('menuLogt').addEventListener('click', () => showOnly(logtFormCard));
+
+['backBtnAppt','backBtnApptOut','backBtnReturn','backBtnReturnOut','backBtnLogt','backBtnLogtOut'].forEach(id => {
+  document.getElementById(id).addEventListener('click', () => showOnly(menuCard));
+});
+
 const genBtn = document.getElementById('genBtn');
 const editBtn = document.getElementById('editBtn');
 const copyBtn = document.getElementById('copyBtn');
@@ -362,13 +622,6 @@ function deleteMapEntry(custcode){
     localStorage.setItem(MAP_KEY, JSON.stringify(map));
   } catch(e){ /* storage unavailable, ignore */ }
 }
-
-function fillDatalists(){ /* kept as no-op alias for compatibility */ }
-
-const custcodeInput = document.getElementById('f_custcode');
-const branchInput = document.getElementById('f_branch');
-const custSuggest = document.getElementById('custSuggest');
-const branchSuggest = document.getElementById('branchSuggest');
 
 function renderSuggestList(container, entries, onPick){
   container.innerHTML = '';
@@ -417,49 +670,52 @@ function renderSuggestList(container, entries, onPick){
   container.classList.remove('hidden');
 }
 
-function openCustSuggest(){
-  const map = loadMap();
-  renderSuggestList(custSuggest, Object.entries(map), (code, branch) => {
+// Wire a customer-code + branch-name input pair to the shared history map.
+function wireSuggestPair(custcodeInput, branchInput, custSuggest, branchSuggest){
+  function onPick(code, branch){
     custcodeInput.value = code;
     branchInput.value = branch;
-  });
-}
-
-function openBranchSuggest(){
-  const map = loadMap();
-  renderSuggestList(branchSuggest, Object.entries(map), (code, branch) => {
-    custcodeInput.value = code;
-    branchInput.value = branch;
-  });
-}
-
-custcodeInput.addEventListener('focus', openCustSuggest);
-branchInput.addEventListener('focus', openBranchSuggest);
-custcodeInput.addEventListener('blur', () => setTimeout(() => custSuggest.classList.add('hidden'), 150));
-branchInput.addEventListener('blur', () => setTimeout(() => branchSuggest.classList.add('hidden'), 150));
-
-custcodeInput.addEventListener('input', () => {
-  const map = loadMap();
-  const match = map[custcodeInput.value.trim()];
-  if(match){
-    branchInput.value = match;
   }
-  const filtered = Object.entries(map).filter(([code]) => code.toLowerCase().includes(custcodeInput.value.trim().toLowerCase()));
-  renderSuggestList(custSuggest, custcodeInput.value.trim() ? filtered : Object.entries(map), (code, branch) => {
-    custcodeInput.value = code;
-    branchInput.value = branch;
-  });
-});
 
-branchInput.addEventListener('input', () => {
-  const map = loadMap();
-  const q = branchInput.value.trim().toLowerCase();
-  const filtered = Object.entries(map).filter(([, branch]) => (branch || '').toLowerCase().includes(q));
-  renderSuggestList(branchSuggest, q ? filtered : Object.entries(map), (code, branch) => {
-    custcodeInput.value = code;
-    branchInput.value = branch;
+  custcodeInput.addEventListener('focus', () => {
+    renderSuggestList(custSuggest, Object.entries(loadMap()), onPick);
   });
-});
+  branchInput.addEventListener('focus', () => {
+    renderSuggestList(branchSuggest, Object.entries(loadMap()), onPick);
+  });
+  custcodeInput.addEventListener('blur', () => setTimeout(() => custSuggest.classList.add('hidden'), 150));
+  branchInput.addEventListener('blur', () => setTimeout(() => branchSuggest.classList.add('hidden'), 150));
+
+  custcodeInput.addEventListener('input', () => {
+    const map = loadMap();
+    const match = map[custcodeInput.value.trim()];
+    if(match){
+      branchInput.value = match;
+    }
+    const q = custcodeInput.value.trim().toLowerCase();
+    const filtered = Object.entries(map).filter(([code]) => code.toLowerCase().includes(q));
+    renderSuggestList(custSuggest, q ? filtered : Object.entries(map), onPick);
+  });
+
+  branchInput.addEventListener('input', () => {
+    const map = loadMap();
+    const q = branchInput.value.trim().toLowerCase();
+    const filtered = Object.entries(map).filter(([, branch]) => (branch || '').toLowerCase().includes(q));
+    renderSuggestList(branchSuggest, q ? filtered : Object.entries(map), onPick);
+  });
+}
+
+const custcodeInput = document.getElementById('f_custcode');
+const branchInput = document.getElementById('f_branch');
+wireSuggestPair(custcodeInput, branchInput, document.getElementById('custSuggest'), document.getElementById('branchSuggest'));
+
+const rCustcodeInput = document.getElementById('r_custcode');
+const rBranchInput = document.getElementById('r_branch');
+wireSuggestPair(rCustcodeInput, rBranchInput, document.getElementById('rCustSuggest'), document.getElementById('rBranchSuggest'));
+
+const lCustcodeInput = document.getElementById('l_custcode');
+const lBranchInput = document.getElementById('l_branch');
+wireSuggestPair(lCustcodeInput, lBranchInput, document.getElementById('lCustSuggest'), document.getElementById('lBranchSuggest'));
 
 function formatDateThai(dateStr){
   if(!dateStr) return '';
@@ -518,7 +774,6 @@ genBtn.addEventListener('click', () => {
   ];
 
   saveMapEntry(custcode, branch);
-  fillDatalists();
 
   outBox.textContent = lines.join('\n');
   outCard.classList.remove('hidden');
@@ -546,6 +801,129 @@ copyBtn.addEventListener('click', async () => {
   toast.classList.add('show');
   setTimeout(() => toast.classList.remove('show'), 1600);
 });
+
+async function copyText(text){
+  try{
+    await navigator.clipboard.writeText(text);
+  } catch(e){
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+  }
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 1600);
+}
+
+// ---- Return job (แจ้งคืนงาน) ----
+const returnOutBox = document.getElementById('returnOutBox');
+const resetBtnReturn = document.getElementById('resetBtnReturn');
+const genBtnReturn = document.getElementById('genBtnReturn');
+const editBtnReturn = document.getElementById('editBtnReturn');
+const copyBtnReturn = document.getElementById('copyBtnReturn');
+const newBtnReturn = document.getElementById('newBtnReturn');
+
+function resetReturnForm(){
+  ['r_refno','r_custcode','r_branch','r_detail','r_problem','r_equipment','r_reason','r_officer','r_officerphone','r_tech']
+    .forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('r_refno').focus();
+}
+
+resetBtnReturn.addEventListener('click', resetReturnForm);
+
+genBtnReturn.addEventListener('click', () => {
+  const refno = document.getElementById('r_refno').value.trim();
+  const custcode = document.getElementById('r_custcode').value.trim();
+  const branch = document.getElementById('r_branch').value.trim();
+  const detail = document.getElementById('r_detail').value.trim();
+  const problem = document.getElementById('r_problem').value.trim();
+  const equipment = document.getElementById('r_equipment').value.trim();
+  const reason = document.getElementById('r_reason').value.trim();
+  const officer = document.getElementById('r_officer').value.trim();
+  const officerphone = document.getElementById('r_officerphone').value.trim();
+  const tech = document.getElementById('r_tech').value.trim();
+
+  const branchLine = `${custcode} - ${branch}`;
+
+  const lines = [
+    `Service Request : ${refno}`,
+    `ชื่อสาขา : ${branchLine}`,
+    `รายละเอียดงาน : ${detail}`,
+    `ปัญหาที่พบ : ${problem}`,
+    `อุปกรณ์ : ${equipment}`,
+    `คืนงานเนื่องจาก : ${reason}`,
+    `เจ้าหน้าที่ผู้รับเรื่อง : ${officer}`,
+    `เบอร์โทรศัพท์ ผู้รับเรื่อง : ${officerphone}`,
+    `ชื่อช่างผู้ดำเนินการ : ${tech}`
+  ];
+
+  saveMapEntry(custcode, branch);
+
+  returnOutBox.textContent = lines.join('\n');
+  showOnly(returnOutCard);
+});
+
+editBtnReturn.addEventListener('click', () => showOnly(returnFormCard));
+newBtnReturn.addEventListener('click', () => { resetReturnForm(); showOnly(returnFormCard); });
+copyBtnReturn.addEventListener('click', () => copyText(returnOutBox.textContent));
+
+// ---- Open LOG T (ขอเปิด LOG T) ----
+const logtOutBox = document.getElementById('logtOutBox');
+const resetBtnLogt = document.getElementById('resetBtnLogt');
+const genBtnLogt = document.getElementById('genBtnLogt');
+const editBtnLogt = document.getElementById('editBtnLogt');
+const copyBtnLogt = document.getElementById('copyBtnLogt');
+const newBtnLogt = document.getElementById('newBtnLogt');
+
+function resetLogtForm(){
+  document.getElementById('l_zone').value = '03';
+  ['l_logu','l_logtpurpose','l_custcode','l_branch','l_detail','l_duedate','l_actiondate','l_receiver','l_phone']
+    .forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('l_sla').value = 'S3';
+  document.getElementById('l_logu').focus();
+}
+
+resetBtnLogt.addEventListener('click', resetLogtForm);
+
+genBtnLogt.addEventListener('click', () => {
+  const zone = document.getElementById('l_zone').value.trim();
+  const logu = document.getElementById('l_logu').value.trim();
+  const logtpurpose = document.getElementById('l_logtpurpose').value.trim();
+  const custcode = document.getElementById('l_custcode').value.trim();
+  const branch = document.getElementById('l_branch').value.trim();
+  const detail = document.getElementById('l_detail').value.trim();
+  const duedate = formatDateThai(document.getElementById('l_duedate').value);
+  const actiondate = formatDateThai(document.getElementById('l_actiondate').value);
+  const receiver = document.getElementById('l_receiver').value.trim();
+  const phone = document.getElementById('l_phone').value.trim();
+  const sla = document.getElementById('l_sla').value;
+
+  const branchLine = `${custcode} - ${branch}`;
+
+  const lines = [
+    `ภาค : ${zone}`,
+    `แจ้งปิดงาน Log U : ${logu}`,
+    `เพื่อแจ้งเปิด Log T : ${logtpurpose}`,
+    `ชื่อสาขา : ${branchLine}`,
+    `รายละเอียดงาน : ${detail}`,
+    `จะเข้าดำเนินการภายในวันที่ : ${duedate}`,
+    `วันที่เข้าดำเนินการ : ${actiondate}`,
+    `ผู้รับเรื่อง : ${receiver}`,
+    `เบอร์โทรศัพท์ : ${phone}`,
+    `SLA : ${sla}`
+  ];
+
+  saveMapEntry(custcode, branch);
+
+  logtOutBox.textContent = lines.join('\n');
+  showOnly(logtOutCard);
+});
+
+editBtnLogt.addEventListener('click', () => showOnly(logtFormCard));
+newBtnLogt.addEventListener('click', () => { resetLogtForm(); showOnly(logtFormCard); });
+copyBtnLogt.addEventListener('click', () => copyText(logtOutBox.textContent));
 </script>
 </body>
 </html>
