@@ -242,6 +242,7 @@
     <button class="btn btn-primary" id="menuAppt" style="margin-top:0;">นัดหมายเข้าซ่อม</button>
     <button class="btn btn-primary" id="menuReturn">แจ้งคืนงาน</button>
     <button class="btn btn-primary" id="menuLogt">ขอเปิด LOG T</button>
+    <button class="btn btn-primary" id="menuClose">ปิดงาน</button>
   </div>
 
   <!-- FORM -->
@@ -483,6 +484,100 @@
     <button class="btn btn-ghost" id="backBtnLogtOut">← กลับเมนูหลัก</button>
   </div>
 
+  <!-- CLOSE JOB FORM -->
+  <div class="card hidden" data-step="01 · กรอกข้อมูลปิดงาน" id="closeFormCard">
+
+    <label class="field">
+      <div class="lbl"><span>บริษัท</span></div>
+      <div class="suggest-wrap" style="position:relative;">
+        <input type="text" id="c_company" placeholder="บริษัท" autocomplete="off">
+        <div class="suggest-list hidden" id="cCompanySuggest"></div>
+      </div>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>ภาค</span></div>
+      <input type="text" id="c_region" value="03">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>หมายเลขงาน</span></div>
+      <input type="text" id="c_jobno" placeholder="หมายเลขงาน">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>สาขา</span><span class="tag">รหัสสาขา - ชื่อสาขา</span></div>
+      <div class="combo">
+        <div class="suggest-wrap">
+          <input type="text" id="c_custcode" placeholder="รหัสสาขา" autocomplete="off">
+          <div class="suggest-list hidden" id="cCustSuggest"></div>
+        </div>
+        <div class="suggest-wrap">
+          <input type="text" id="c_branch" placeholder="ชื่อสาขา" autocomplete="off">
+          <div class="suggest-list hidden" id="cBranchSuggest"></div>
+        </div>
+      </div>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>รายละเอียดงาน</span></div>
+      <textarea id="c_detail" placeholder="รายละเอียดงาน"></textarea>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>สาเหตุ</span></div>
+      <textarea id="c_cause" placeholder="สาเหตุ"></textarea>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>การแก้ไข</span></div>
+      <textarea id="c_fix" placeholder="การแก้ไข"></textarea>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>ชื่อช่าง</span></div>
+      <div class="suggest-wrap" style="position:relative;">
+        <input type="text" id="c_tech" placeholder="ชื่อช่าง" autocomplete="off">
+        <div class="suggest-list hidden" id="cTechSuggest"></div>
+      </div>
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>วันที่เข้าดำเนินการ</span></div>
+      <input type="datetime-local" id="c_start">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>วันที่เสร็จงาน</span></div>
+      <input type="datetime-local" id="c_end">
+    </label>
+
+    <label class="field">
+      <div class="lbl"><span>Video Call</span></div>
+      <div class="suggest-wrap" style="position:relative;">
+        <input type="text" id="c_video" placeholder="Video Call" autocomplete="off">
+        <div class="suggest-list hidden" id="cVideoSuggest"></div>
+      </div>
+    </label>
+
+    <div class="copybar">
+      <button class="btn btn-ghost" id="resetBtnClose">ล้างฟอร์ม / กรอกใหม่</button>
+      <button class="btn btn-primary" id="genBtnClose">สร้างข้อความปิดงาน</button>
+    </div>
+    <button class="btn btn-ghost" id="backBtnClose">← กลับเมนูหลัก</button>
+  </div>
+
+  <!-- CLOSE JOB OUTPUT -->
+  <div class="card hidden" data-step="02 · ข้อความพร้อมส่ง" id="closeOutCard">
+    <div class="out-box" id="closeOutBox"></div>
+    <div class="copybar">
+      <button class="btn btn-ghost" id="editBtnClose">← แก้ไขข้อมูล</button>
+      <button class="btn btn-primary" id="copyBtnClose">คัดลอกข้อความ</button>
+    </div>
+    <button class="btn btn-ghost" id="newBtnClose">กรอกรายการใหม่</button>
+    <button class="btn btn-ghost" id="backBtnCloseOut">← กลับเมนูหลัก</button>
+  </div>
+
 </div>
 
 <div style="text-align:center;font-size:11.5px;color:var(--sub);font-family:var(--mono);margin-top:28px;letter-spacing:.3px;">
@@ -572,8 +667,10 @@ const returnFormCard = document.getElementById('returnFormCard');
 const returnOutCard = document.getElementById('returnOutCard');
 const logtFormCard = document.getElementById('logtFormCard');
 const logtOutCard = document.getElementById('logtOutCard');
+const closeFormCard = document.getElementById('closeFormCard');
+const closeOutCard = document.getElementById('closeOutCard');
 
-const allCards = [menuCard, formCard, outCard, returnFormCard, returnOutCard, logtFormCard, logtOutCard];
+const allCards = [menuCard, formCard, outCard, returnFormCard, returnOutCard, logtFormCard, logtOutCard, closeFormCard, closeOutCard];
 
 function showOnly(card){
   allCards.forEach(c => c.classList.add('hidden'));
@@ -584,8 +681,9 @@ function showOnly(card){
 document.getElementById('menuAppt').addEventListener('click', () => showOnly(formCard));
 document.getElementById('menuReturn').addEventListener('click', () => showOnly(returnFormCard));
 document.getElementById('menuLogt').addEventListener('click', () => showOnly(logtFormCard));
+document.getElementById('menuClose').addEventListener('click', () => showOnly(closeFormCard));
 
-['backBtnAppt','backBtnApptOut','backBtnReturn','backBtnReturnOut','backBtnLogt','backBtnLogtOut'].forEach(id => {
+['backBtnAppt','backBtnApptOut','backBtnReturn','backBtnReturnOut','backBtnLogt','backBtnLogtOut','backBtnClose','backBtnCloseOut'].forEach(id => {
   document.getElementById(id).addEventListener('click', () => showOnly(menuCard));
 });
 
@@ -924,6 +1022,134 @@ genBtnLogt.addEventListener('click', () => {
 editBtnLogt.addEventListener('click', () => showOnly(logtFormCard));
 newBtnLogt.addEventListener('click', () => { resetLogtForm(); showOnly(logtFormCard); });
 copyBtnLogt.addEventListener('click', () => copyText(logtOutBox.textContent));
+
+// ---- Close job (ปิดงาน) ----
+const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+
+function formatDateTimeThai(val){
+  if(!val) return '';
+  const d = new Date(val);
+  if(isNaN(d)) return val;
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mm = String(d.getMinutes()).padStart(2,'0');
+  return `${d.getDate()} ${THAI_MONTHS[d.getMonth()]} ${d.getFullYear() + 543} ${hh}:${mm} น.`;
+}
+
+// simple per-field history dropdown (company / technician / video call)
+function wireTextHistory(input, listEl, storageKey){
+  function load(){
+    try{ return JSON.parse(localStorage.getItem(storageKey)) || []; } catch(e){ return []; }
+  }
+  function save(list){
+    try{ localStorage.setItem(storageKey, JSON.stringify(list)); } catch(e){ /* ignore */ }
+  }
+  function render(){
+    const q = input.value.trim().toLowerCase();
+    const items = load().filter(v => !q || v.toLowerCase().includes(q));
+    listEl.innerHTML = '';
+    if(items.length === 0){
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = load().length === 0 ? 'ยังไม่มีประวัติที่บันทึกไว้' : 'ไม่พบประวัติที่ตรงกัน';
+      listEl.appendChild(empty);
+    } else {
+      items.forEach(v => {
+        const item = document.createElement('div');
+        item.className = 'item';
+        const txt = document.createElement('div');
+        txt.className = 'txt';
+        const span = document.createElement('span');
+        span.textContent = v;
+        txt.appendChild(span);
+        txt.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          input.value = v;
+          listEl.classList.add('hidden');
+        });
+        const del = document.createElement('span');
+        del.className = 'del';
+        del.textContent = '✕';
+        del.title = 'ลบรายการนี้';
+        del.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          save(load().filter(x => x !== v));
+          render();
+        });
+        item.appendChild(txt);
+        item.appendChild(del);
+        listEl.appendChild(item);
+      });
+    }
+    listEl.classList.remove('hidden');
+  }
+  input.addEventListener('focus', render);
+  input.addEventListener('input', render);
+  input.addEventListener('blur', () => setTimeout(() => listEl.classList.add('hidden'), 150));
+  return {
+    remember(){
+      const v = input.value.trim();
+      if(!v) return;
+      save([v, ...load().filter(x => x !== v)].slice(0, 30));
+    }
+  };
+}
+
+const cCustcodeInput = document.getElementById('c_custcode');
+const cBranchInput = document.getElementById('c_branch');
+wireSuggestPair(cCustcodeInput, cBranchInput, document.getElementById('cCustSuggest'), document.getElementById('cBranchSuggest'));
+
+const cCompanyHist = wireTextHistory(document.getElementById('c_company'), document.getElementById('cCompanySuggest'), 'nat_close_company');
+const cTechHist = wireTextHistory(document.getElementById('c_tech'), document.getElementById('cTechSuggest'), 'nat_close_tech');
+const cVideoHist = wireTextHistory(document.getElementById('c_video'), document.getElementById('cVideoSuggest'), 'nat_close_video');
+
+const closeOutBox = document.getElementById('closeOutBox');
+
+function resetCloseForm(){
+  // clear only job-specific fields; company, region, technician, dates and video call are kept for the next job
+  ['c_jobno','c_custcode','c_branch','c_detail','c_cause','c_fix'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('c_jobno').focus();
+}
+
+document.getElementById('resetBtnClose').addEventListener('click', () => {
+  ['c_company','c_jobno','c_custcode','c_branch','c_detail','c_cause','c_fix','c_tech','c_start','c_end','c_video']
+    .forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('c_region').value = '03';
+  document.getElementById('c_company').focus();
+});
+
+document.getElementById('genBtnClose').addEventListener('click', () => {
+  const v = id => document.getElementById(id).value.trim();
+  const custcode = v('c_custcode');
+  const branch = v('c_branch');
+  const branchLine = custcode && branch ? `${custcode} - ${branch}` : (custcode || branch);
+
+  const lines = [
+    `บริษัท : ${v('c_company')}`,
+    `ภาค : ${v('c_region')}`,
+    `หมายเลขงาน : ${v('c_jobno')}`,
+    `สาขา : ${branchLine}`,
+    `รายละเอียดงาน : ${v('c_detail')}`,
+    `สาเหตุ : ${v('c_cause')}`,
+    `การแก้ไข : ${v('c_fix')}`,
+    `ชื่อช่าง : ${v('c_tech')}`,
+    `วันที่เข้าดำเนินการ : ${formatDateTimeThai(document.getElementById('c_start').value)}`,
+    `วันที่เสร็จงาน : ${formatDateTimeThai(document.getElementById('c_end').value)}`,
+    `Video Call : ${v('c_video')}`
+  ];
+
+  saveMapEntry(custcode, branch);
+  cCompanyHist.remember();
+  cTechHist.remember();
+  cVideoHist.remember();
+
+  closeOutBox.textContent = lines.join('\n');
+  showOnly(closeOutCard);
+});
+
+document.getElementById('editBtnClose').addEventListener('click', () => showOnly(closeFormCard));
+document.getElementById('newBtnClose').addEventListener('click', () => { resetCloseForm(); showOnly(closeFormCard); });
+document.getElementById('copyBtnClose').addEventListener('click', () => copyText(closeOutBox.textContent));
 </script>
 </body>
 </html>
