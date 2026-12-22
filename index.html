@@ -103,6 +103,7 @@
   .btn:active{transform:scale(0.98);}
   .btn-primary{background:var(--amber);color:#04160c;}
   .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--text);}
+  .btn-line{background:#06C755;color:#ffffff;}
 
   label.field{display:block;margin-bottom:14px;}
   label.field .lbl{
@@ -320,6 +321,7 @@
       <button class="btn btn-ghost" id="editBtn">← แก้ไขข้อมูล</button>
       <button class="btn btn-primary" id="copyBtn">คัดลอกข้อความ</button>
     </div>
+    <button class="btn btn-line" id="lineBtn">💬 คัดลอก แล้วเปิด LINE</button>
     <button class="btn btn-ghost" id="newBtn">กรอกรายการใหม่ (ล้างฟอร์ม)</button>
     <button class="btn btn-ghost" id="backBtnApptOut">← กลับเมนูหลัก</button>
   </div>
@@ -395,6 +397,7 @@
       <button class="btn btn-ghost" id="editBtnReturn">← แก้ไขข้อมูล</button>
       <button class="btn btn-primary" id="copyBtnReturn">คัดลอกข้อความ</button>
     </div>
+    <button class="btn btn-line" id="lineBtnReturn">💬 คัดลอก แล้วเปิด LINE</button>
     <button class="btn btn-ghost" id="newBtnReturn">กรอกรายการใหม่ (ล้างฟอร์ม)</button>
     <button class="btn btn-ghost" id="backBtnReturnOut">← กลับเมนูหลัก</button>
   </div>
@@ -480,6 +483,7 @@
       <button class="btn btn-ghost" id="editBtnLogt">← แก้ไขข้อมูล</button>
       <button class="btn btn-primary" id="copyBtnLogt">คัดลอกข้อความ</button>
     </div>
+    <button class="btn btn-line" id="lineBtnLogt">💬 คัดลอก แล้วเปิด LINE</button>
     <button class="btn btn-ghost" id="newBtnLogt">กรอกรายการใหม่ (ล้างฟอร์ม)</button>
     <button class="btn btn-ghost" id="backBtnLogtOut">← กลับเมนูหลัก</button>
   </div>
@@ -574,6 +578,7 @@
       <button class="btn btn-ghost" id="editBtnClose">← แก้ไขข้อมูล</button>
       <button class="btn btn-primary" id="copyBtnClose">คัดลอกข้อความ</button>
     </div>
+    <button class="btn btn-line" id="lineBtnClose">💬 คัดลอก แล้วเปิด LINE</button>
     <button class="btn btn-ghost" id="newBtnClose">กรอกรายการใหม่</button>
     <button class="btn btn-ghost" id="backBtnCloseOut">← กลับเมนูหลัก</button>
   </div>
@@ -1150,6 +1155,23 @@ document.getElementById('genBtnClose').addEventListener('click', () => {
 document.getElementById('editBtnClose').addEventListener('click', () => showOnly(closeFormCard));
 document.getElementById('newBtnClose').addEventListener('click', () => { resetCloseForm(); showOnly(closeFormCard); });
 document.getElementById('copyBtnClose').addEventListener('click', () => copyText(closeOutBox.textContent));
+
+// ---- Open LINE app (copies the message first so it can be pasted) ----
+async function copyAndOpenLine(text){
+  await copyText(text);
+  window.location.href = 'line://nv/chat';
+  setTimeout(() => {
+    if(!document.hidden){
+      window.location.href = 'https://line.me/R/nv/chat';
+    }
+  }, 1200);
+}
+
+[['lineBtn','outBox'],['lineBtnReturn','returnOutBox'],['lineBtnLogt','logtOutBox'],['lineBtnClose','closeOutBox']].forEach(([btnId, boxId]) => {
+  document.getElementById(btnId).addEventListener('click', () => {
+    copyAndOpenLine(document.getElementById(boxId).textContent);
+  });
+});
 </script>
 </body>
 </html>
