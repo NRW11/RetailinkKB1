@@ -249,6 +249,20 @@
   <!-- FORM -->
   <div class="card hidden" data-step="01 · กรอกข้อมูล" id="formCard">
 
+    <div style="background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:16px;">
+      <label class="btn btn-primary" for="a_img" style="display:block;text-align:center;margin-top:0;cursor:pointer;">📷 แนบรูปใบงาน (ให้เว็บอ่านให้)</label>
+      <input type="file" id="a_img" accept="image/*" style="display:none;">
+      <div class="lbl" style="font-size:12px;color:var(--sub);font-family:var(--mono);margin:14px 0 8px;display:flex;justify-content:space-between;">
+        <span>หรือวางข้อความจากใบงาน</span><span class="tag" style="color:var(--amber);">คัดลอกข้อความจากรูปมาวาง</span>
+      </div>
+      <textarea id="a_paste" placeholder="วางข้อความทั้งใบงานที่นี่ (หมายเลขใบงาน : ... รหัสลูกค้า : ... ชื่อสาขา : ...)" style="min-height:64px;"></textarea>
+      <div class="copybar">
+        <button class="btn btn-ghost" id="pasteClipBtn">📋 วางจากคลิปบอร์ด</button>
+        <button class="btn btn-primary" id="parseBtn">ดึงข้อมูลเข้าฟอร์ม</button>
+      </div>
+      <div id="parseMsg" style="display:none;font-size:12.5px;margin-top:10px;line-height:1.5;"></div>
+    </div>
+
     <label class="field">
       <div class="lbl"><span>Service Request</span><span class="tag">Ref No.</span></div>
       <input type="text" id="f_refno" placeholder="เช่น U657598">
@@ -1171,6 +1185,182 @@ async function copyAndOpenLine(text){
   document.getElementById(btnId).addEventListener('click', () => {
     copyAndOpenLine(document.getElementById(boxId).textContent);
   });
+});
+
+// ---- Ticket text → appointment form ----
+const TICKET_LABELS = [
+  ['jobno', 'หมายเลขใบงาน'],
+  ['ref', 'Ref\\s*No\\.?'],
+  ['ticket', 'Ticket\\s*No\\.?'],
+  ['calltype', 'Call\\s*Type'],
+  ['onsite', 'On\\s*site'],
+  ['sla', 'SLA\\s*Target\\s*Date'],
+  ['priority', 'Priority'],
+  ['status', 'สถานะงาน'],
+  ['custcode', 'รหัสลูกค้า'],
+  ['branch', 'ชื่อสาขา'],
+  ['customer', 'ลูกค้า'],
+  ['address', 'ที่อยู่'],
+  ['contract', 'สัญญา'],
+  ['payment', 'เก็บเงิน'],
+  ['tech', 'ชื่อช่างผู้ปฏิบัติงาน'],
+  ['contact', 'ผู้ติดต่อ'],
+  ['phone', 'เบอร์โทร'],
+  ['opened', 'วันที่เปิดใบงาน'],
+  ['detail', 'รายละเอียด']
+];
+
+function cleanTicketValue(v){
+  v = (v || '').replace(/\s*\n\s*/g, ' ').replace(/[ \t\u00a0]{2,}/g, ' ').trim();
+  return v === '-' ? '' : v;
+}
+
+// OCR often reads the digit 0 as the letter O inside codes such as B06186
+function fixOcrCode(c){
+  return c.replace(/\s+/g, '').replace(/O(?=\d)/g, '0').replace(/(\d)O/g, (m, d) => d + '0');
+}
+
+function parseTicketText(text){
+  const found = [];
+  TICKET_LABELS.forEach(([key, pat]) => {
+    const re = new RegExp(pat + '\\s*[:：]', 'gi');
+    let m;
+    while((m = re.exec(text)) !== null){
+      found.push({ key, start: m.index, end: m.index + m[0].length });
+    }
+  });
+  // drop matches sitting inside a longer label match (e.g. "ลูกค้า :" inside "รหัสลูกค้า :")
+  const kept = found.filter(a => !found.some(b => b !== a && b.start <= a.start && b.end >= a.end && (b.end - b.start) > (a.end - a.start)));
+  kept.sort((a, b) => a.start - b.start);
+  const out = {};
+  kept.forEach((m, i) => {
+    if(out[m.key] !== undefined) return;
+    const next = kept[i + 1] ? kept[i + 1].start : text.length;
+    out[m.key] = cleanTicketValue(text.slice(m.end, next));
+  });
+  const ref = out.ref || '';
+  const refLooksLikeId = /^[A-Za-z]{0,3}\d{4,}$/.test(ref.replace(/\s+/g, ''));
+  return {
+    refno: refLooksLikeId ? ref.replace(/\s+/g, '') : (out.jobno || ''),
+    custcode: fixOcrCode(out.custcode || ''),
+    branch: out.branch || '',
+    contact: out.contact || '',
+    phone: out.phone || '',
+    note: out.detail || ''
+  };
+}
+
+
+const aPaste = document.getElementById('a_paste');
+const parseMsg = document.getElementById('parseMsg');
+
+function showParseMsg(text, ok){
+  parseMsg.style.display = 'block';
+  parseMsg.style.color = ok ? 'var(--green)' : '#ff6b6b';
+  parseMsg.textContent = text;
+}
+
+function applyTicketText(text, fromOcr){
+  if(!text || !text.trim()){
+    showParseMsg('ยังไม่มีข้อความ วางข้อความจากใบงานก่อนนะครับ', false);
+    return;
+  }
+  const r = parseTicketText(text);
+  const map = [
+    ['f_refno', r.refno], ['f_custcode', r.custcode], ['f_branch', r.branch],
+    ['f_contact', r.contact], ['f_phone', r.phone], ['f_note', r.note]
+  ];
+  const got = map.filter(([, v]) => v).length;
+  if(got < 3){
+    showParseMsg(`ดึงได้เพียง ${got}/6 ช่อง ข้อความอาจเรียงเป็นคอลัมน์ (หัวข้ออยู่ก่อน ค่าอยู่ทีหลัง) ลองคัดลอกใหม่ให้ได้รูปแบบ "หัวข้อ : ค่า" บรรทัดละรายการ`, false);
+    return;
+  }
+  map.forEach(([id, v]) => { if(v) document.getElementById(id).value = v; });
+  showParseMsg(`ดึงข้อมูลแล้ว ${got}/6 ช่อง ตรวจสอบก่อนส่งด้วยนะครับ` + (fromOcr ? ' (อ่านจากรูปอาจผิดได้ โดยเฉพาะรหัสลูกค้ากับเบอร์โทร ดูข้อความที่อ่านได้ในช่องด้านล่างเทียบอีกครั้ง)' : ''), true);
+}
+
+document.getElementById('parseBtn').addEventListener('click', () => applyTicketText(aPaste.value));
+
+document.getElementById('pasteClipBtn').addEventListener('click', async () => {
+  try{
+    const t = await navigator.clipboard.readText();
+    aPaste.value = t;
+    applyTicketText(t);
+  } catch(e){
+    showParseMsg('เบราว์เซอร์ไม่อนุญาตให้อ่านคลิปบอร์ด กดค้างในช่องด้านบนแล้วเลือก "วาง" จากนั้นกด "ดึงข้อมูลเข้าฟอร์ม"', false);
+  }
+});
+
+// clear the paste box + message whenever the appointment form is reset
+document.getElementById('resetBtn').addEventListener('click', () => { aPaste.value = ''; parseMsg.style.display = 'none'; });
+document.getElementById('newBtn').addEventListener('click', () => { aPaste.value = ''; parseMsg.style.display = 'none'; });
+
+// ---- Attach ticket image → OCR in the browser (Tesseract.js, Thai + English) ----
+let tesseractPromise = null;
+function loadTesseract(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(!tesseractPromise){
+    tesseractPromise = new Promise((resolve, reject) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      sc.onload = () => resolve(window.Tesseract);
+      sc.onerror = () => { tesseractPromise = null; reject(new Error('load failed')); };
+      document.head.appendChild(sc);
+    });
+  }
+  return tesseractPromise;
+}
+
+function loadImageScaled(file, maxW){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxW / img.naturalWidth);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * scale);
+      c.height = Math.round(img.naturalHeight * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+    img.src = url;
+  });
+}
+
+let ocrBusy = false;
+document.getElementById('a_img').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file || ocrBusy) return;
+  ocrBusy = true;
+  let worker = null;
+  try{
+    showParseMsg('กำลังเตรียมตัวอ่านภาษาไทย… (ครั้งแรกอาจใช้เวลาสักครู่)', true);
+    const T = await loadTesseract();
+    const blob = await loadImageScaled(file, 1800);
+    worker = await T.createWorker('tha+eng', 1, {
+      logger: (m) => {
+        if(m.status === 'recognizing text') showParseMsg(`กำลังอ่านรูป… ${Math.round(m.progress * 100)}%`, true);
+        else if(m.status && m.status.indexOf('loading') !== -1) showParseMsg('กำลังโหลดข้อมูลภาษาไทย… (ครั้งแรกเท่านั้น)', true);
+      }
+    });
+    await worker.setParameters({ tessedit_pageseg_mode: '6' });
+    const { data } = await worker.recognize(blob);
+    aPaste.value = data.text;
+    applyTicketText(data.text, true);
+  } catch(err){
+    console.error(err);
+    if(/SecurityError|Worker/i.test(String(err && (err.name || err.message || err)))){
+      showParseMsg('หน้านี้ไม่อนุญาตให้ตัวอ่านรูปทำงาน (เกิดในหน้าพรีวิวของ Claude) ให้เปิดจากเว็บ GitHub Pages ของคุณแทน หรือใช้การวางข้อความ', false);
+    } else {
+      showParseMsg('อ่านรูปไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ หรือใช้การวางข้อความแทน', false);
+    }
+  } finally {
+    if(worker){ try{ await worker.terminate(); } catch(e2){ /* ignore */ } }
+    ocrBusy = false;
+  }
 });
 </script>
 </body>
