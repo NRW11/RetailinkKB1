@@ -252,6 +252,7 @@
     <div style="background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:16px;">
       <label class="btn btn-primary" for="a_img" style="display:block;text-align:center;margin-top:0;cursor:pointer;">📷 แนบรูปใบงาน (ให้เว็บอ่านให้)</label>
       <input type="file" id="a_img" accept="image/*" style="display:none;">
+      <a class="btn btn-ghost" id="lensLink" href="https://lens.google.com/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:10px;">🔍 เปิดแอป Google Lens เพื่อคัดลอกข้อความจากรูป</a>
       <div class="lbl" style="font-size:12px;color:var(--sub);font-family:var(--mono);margin:14px 0 8px;display:flex;justify-content:space-between;">
         <span>หรือวางข้อความจากใบงาน</span><span class="tag" style="color:var(--amber);">คัดลอกข้อความจากรูปมาวาง</span>
       </div>
@@ -320,6 +321,13 @@
       <div class="lbl"><span>หมายเหตุ</span><span class="tag">รายละเอียด</span></div>
       <textarea id="f_note" placeholder="รายละเอียดอาการ / บันทึกงาน"></textarea>
     </label>
+
+    <div id="ticketImgBox" class="hidden" style="margin-bottom:16px;">
+      <div class="lbl" style="font-size:12px;color:var(--sub);font-family:var(--mono);display:flex;justify-content:space-between;margin-bottom:6px;">
+        <span>รูปใบงาน (ไว้เทียบข้อมูล)</span><span style="color:var(--amber);">แตะรูปเพื่อขยาย</span>
+      </div>
+      <img id="ticketImgInline" alt="รูปใบงาน" style="width:100%;border-radius:8px;border:1px solid var(--line);display:block;cursor:zoom-in;">
+    </div>
 
     <div class="copybar">
       <button class="btn btn-ghost" id="resetBtn">ล้างฟอร์ม / กรอกใหม่</button>
@@ -601,6 +609,14 @@
 
 <div style="text-align:center;font-size:11.5px;color:var(--sub);font-family:var(--mono);margin-top:28px;letter-spacing:.3px;">
   by Nirawit Chansuwan
+</div>
+
+<button id="viewImgFab" class="hidden" style="position:fixed;right:16px;bottom:20px;z-index:60;border:none;border-radius:24px;padding:11px 16px;background:var(--amber);color:#04160c;font-weight:600;font-size:13.5px;font-family:'IBM Plex Sans Thai',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,0.4);cursor:pointer;">🖼 ดูรูปใบงาน</button>
+
+<div id="imgOverlay" class="hidden" style="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,0.92);overflow:auto;-webkit-overflow-scrolling:touch;">
+  <button id="imgOverlayClose" style="position:fixed;top:14px;right:14px;z-index:9001;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:20px;cursor:pointer;">✕</button>
+  <img id="ticketImgFull" alt="รูปใบงาน" style="display:block;width:100%;max-width:none;margin:0 auto;cursor:zoom-in;">
+  <div style="position:fixed;left:0;right:0;bottom:12px;text-align:center;font-size:12px;color:rgba(255,255,255,0.7);pointer-events:none;">แตะรูปเพื่อซูมเข้า/ออก</div>
 </div>
 
 <div class="toast" id="toast">คัดลอกแล้ว</div>
@@ -1215,9 +1231,11 @@ function cleanTicketValue(v){
   return v === '-' ? '' : v;
 }
 
-// OCR often reads the digit 0 as the letter O inside codes such as B06186
+// OCR often reads the digit 0 as the letter O inside codes such as B06186 / KB0047
 function fixOcrCode(c){
-  return c.replace(/\s+/g, '').replace(/O(?=\d)/g, '0').replace(/(\d)O/g, (m, d) => d + '0');
+  return c.replace(/\s+/g, '')
+    .replace(/O+(?=\d)/g, m => '0'.repeat(m.length))
+    .replace(/(\d)(O+)/g, (m, d, os) => d + '0'.repeat(os.length));
 }
 
 function parseTicketText(text){
@@ -1238,18 +1256,40 @@ function parseTicketText(text){
     const next = kept[i + 1] ? kept[i + 1].start : text.length;
     out[m.key] = cleanTicketValue(text.slice(m.end, next));
   });
-  const ref = out.ref || '';
-  const refLooksLikeId = /^[A-Za-z]{0,3}\d{4,}$/.test(ref.replace(/\s+/g, ''));
+  // Service Request = Ref No. If it is a code, keep digits only (U695038 -> 695038);
+  // otherwise (e.g. a project title) use the Ref No. text as written. The grey badge text is dropped.
+  const refRaw = (out.ref || '').replace(/\s*(?:ไม่อยู่ในประกัน|อยู่ในประกัน)\s*$/, '').trim();
+  const ref = fixOcrCode(refRaw);
+  const refLooksLikeId = /^[A-Za-z]{0,3}\d{4,}$/.test(ref);
+  const detail = out.detail || '';
+  const sm = detail.match(/(?:^|[^A-Za-z0-9])S\s?([1-3])(?![A-Za-z0-9])/i);
   return {
-    refno: refLooksLikeId ? ref.replace(/\s+/g, '') : (out.jobno || ''),
+    refno: refLooksLikeId ? ref.replace(/^[A-Za-z]+/, '') : refRaw,
     custcode: fixOcrCode(out.custcode || ''),
     branch: out.branch || '',
     contact: out.contact || '',
     phone: out.phone || '',
-    note: out.detail || ''
+    note: detail,
+    snum: sm ? 'S' + sm[1] : ''
   };
 }
 
+// Second OCR pass (English only) reads Latin letters/digits far more reliably than the Thai+English pass.
+function extractLatinFields(textB){
+  const out = { refno: '', custcode: '', snum: '' };
+  const refM = (textB || '').match(/Ref\s*No\.?\s*[:：]\s*([A-Za-z]{0,3}[0-9O]{4,})/);
+  if(refM) out.refno = fixOcrCode(refM[1]).replace(/^[A-Za-z]+/, '');
+  const cands = [];
+  (textB || '').split(/\n/).forEach(line => {
+    if(/Ref|Ticket|Call|On\s*site|SLA|Priority/i.test(line)) return;
+    const m = line.match(/[:：]\s*([A-Z]{1,3}[0-9O]{3,6})\s*$/);
+    if(m) cands.push(fixOcrCode(m[1]));
+  });
+  if(cands.length === 1) out.custcode = cands[0];
+  const sm = (textB || '').match(/Log\s*[A-Za-z]?\s*\d{4,}\s*S\s?([1-3])(?![A-Za-z0-9])/);
+  if(sm) out.snum = 'S' + sm[1];
+  return out;
+}
 
 const aPaste = document.getElementById('a_paste');
 const parseMsg = document.getElementById('parseMsg');
@@ -1260,12 +1300,18 @@ function showParseMsg(text, ok){
   parseMsg.textContent = text;
 }
 
-function applyTicketText(text, fromOcr){
+// extra = values from the English-only OCR pass (more reliable for letters/digits)
+function applyTicketText(text, fromOcr, extra){
   if(!text || !text.trim()){
     showParseMsg('ยังไม่มีข้อความ วางข้อความจากใบงานก่อนนะครับ', false);
     return;
   }
   const r = parseTicketText(text);
+  if(extra){
+    if(extra.refno) r.refno = extra.refno;
+    if(extra.custcode) r.custcode = extra.custcode;
+    if(!r.snum && extra.snum) r.snum = extra.snum;
+  }
   const map = [
     ['f_refno', r.refno], ['f_custcode', r.custcode], ['f_branch', r.branch],
     ['f_contact', r.contact], ['f_phone', r.phone], ['f_note', r.note]
@@ -1276,7 +1322,12 @@ function applyTicketText(text, fromOcr){
     return;
   }
   map.forEach(([id, v]) => { if(v) document.getElementById(id).value = v; });
-  showParseMsg(`ดึงข้อมูลแล้ว ${got}/6 ช่อง ตรวจสอบก่อนส่งด้วยนะครับ` + (fromOcr ? ' (อ่านจากรูปอาจผิดได้ โดยเฉพาะรหัสลูกค้ากับเบอร์โทร ดูข้อความที่อ่านได้ในช่องด้านล่างเทียบอีกครั้ง)' : ''), true);
+  // S1-S3 comes from the "S?" written in the job details; date/time of the technician visit are left for the user
+  if(r.snum) document.getElementById('f_snum').value = r.snum;
+  showParseMsg(
+    `ดึงข้อมูลแล้ว ${got}/6 ช่อง` + (r.snum ? ` ระดับ ${r.snum}` : ' (ไม่พบ S1-S3 ในรายละเอียด เลือกเอง)') +
+    ' ตรวจสอบก่อนส่งด้วยนะครับ' +
+    (fromOcr ? ' อ่านจากรูปอาจผิดได้ โดยเฉพาะหมายเหตุ (ข้อความภาษาไทย) ให้เทียบกับรูปอีกครั้ง' : ''), true);
 }
 
 document.getElementById('parseBtn').addEventListener('click', () => applyTicketText(aPaste.value));
@@ -1295,7 +1346,7 @@ document.getElementById('pasteClipBtn').addEventListener('click', async () => {
 document.getElementById('resetBtn').addEventListener('click', () => { aPaste.value = ''; parseMsg.style.display = 'none'; });
 document.getElementById('newBtn').addEventListener('click', () => { aPaste.value = ''; parseMsg.style.display = 'none'; });
 
-// ---- Attach ticket image → OCR in the browser (Tesseract.js, Thai + English) ----
+// ---- Attach ticket image → OCR in the browser (Tesseract.js) ----
 let tesseractPromise = null;
 function loadTesseract(){
   if(window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -1329,27 +1380,37 @@ function loadImageScaled(file, maxW){
   });
 }
 
+async function ocrPass(T, langs, blob, passLabel){
+  const worker = await T.createWorker(langs, 1, {
+    logger: (m) => {
+      if(m.status === 'recognizing text') showParseMsg(`กำลังอ่านรูป (${passLabel})… ${Math.round(m.progress * 100)}%`, true);
+      else if(m.status && m.status.indexOf('loading') !== -1) showParseMsg(`กำลังโหลดข้อมูลภาษา (${passLabel})… ครั้งแรกเท่านั้น`, true);
+    }
+  });
+  try{
+    await worker.setParameters({ tessedit_pageseg_mode: '6' });
+    const { data } = await worker.recognize(blob);
+    return data.text;
+  } finally {
+    try{ await worker.terminate(); } catch(e){ /* ignore */ }
+  }
+}
+
 let ocrBusy = false;
 document.getElementById('a_img').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if(!file || ocrBusy) return;
   ocrBusy = true;
-  let worker = null;
+  setTicketImage(file);
   try{
     showParseMsg('กำลังเตรียมตัวอ่านภาษาไทย… (ครั้งแรกอาจใช้เวลาสักครู่)', true);
     const T = await loadTesseract();
     const blob = await loadImageScaled(file, 1800);
-    worker = await T.createWorker('tha+eng', 1, {
-      logger: (m) => {
-        if(m.status === 'recognizing text') showParseMsg(`กำลังอ่านรูป… ${Math.round(m.progress * 100)}%`, true);
-        else if(m.status && m.status.indexOf('loading') !== -1) showParseMsg('กำลังโหลดข้อมูลภาษาไทย… (ครั้งแรกเท่านั้น)', true);
-      }
-    });
-    await worker.setParameters({ tessedit_pageseg_mode: '6' });
-    const { data } = await worker.recognize(blob);
-    aPaste.value = data.text;
-    applyTicketText(data.text, true);
+    const textThai = await ocrPass(T, 'tha+eng', blob, 'รอบ 1/2 ภาษาไทย');
+    const textEng = await ocrPass(T, 'eng', blob, 'รอบ 2/2 ตัวเลขและรหัส');
+    aPaste.value = textThai;
+    applyTicketText(textThai, true, extractLatinFields(textEng));
   } catch(err){
     console.error(err);
     if(/SecurityError|Worker/i.test(String(err && (err.name || err.message || err)))){
@@ -1358,10 +1419,83 @@ document.getElementById('a_img').addEventListener('change', async (e) => {
       showParseMsg('อ่านรูปไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ หรือใช้การวางข้อความแทน', false);
     }
   } finally {
-    if(worker){ try{ await worker.terminate(); } catch(e2){ /* ignore */ } }
     ocrBusy = false;
   }
 });
+
+// Google Lens can't be embedded in a web page, so open it and prompt the user to paste when they come back
+let lensOpened = false;
+const lensLink = document.getElementById('lensLink');
+// On Android, try to open the Google app's Lens; if the phone can't handle it, Chrome falls back to the Lens web page
+if(/Android/i.test(navigator.userAgent)){
+  lensLink.href = 'intent://lens#Intent;scheme=googleapp;package=com.google.android.googlequicksearchbox;S.browser_fallback_url=' +
+    encodeURIComponent('https://lens.google.com/') + ';end';
+  lensLink.removeAttribute('target');
+}
+lensLink.addEventListener('click', () => { lensOpened = true; });
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && lensOpened){
+    lensOpened = false;
+    showParseMsg('กลับมาแล้ว ถ้าคัดลอกข้อความจากรูปแล้ว กด "📋 วางจากคลิปบอร์ด" ได้เลย', true);
+  }
+});
+
+// ---- Keep the attached ticket image on screen so it can be compared with the form ----
+const ticketImgBox = document.getElementById('ticketImgBox');
+const ticketImgInline = document.getElementById('ticketImgInline');
+const ticketImgFull = document.getElementById('ticketImgFull');
+const imgOverlay = document.getElementById('imgOverlay');
+const viewImgFab = document.getElementById('viewImgFab');
+let ticketImgUrl = null;
+
+function syncImgFab(){
+  const show = !!ticketImgUrl && !formCard.classList.contains('hidden') && imgOverlay.classList.contains('hidden');
+  viewImgFab.classList.toggle('hidden', !show);
+}
+
+function setTicketImage(file){
+  if(ticketImgUrl) URL.revokeObjectURL(ticketImgUrl);
+  ticketImgUrl = URL.createObjectURL(file);
+  ticketImgInline.src = ticketImgUrl;
+  ticketImgFull.src = ticketImgUrl;
+  ticketImgBox.classList.remove('hidden');
+  syncImgFab();
+}
+
+function clearTicketImage(){
+  if(ticketImgUrl) URL.revokeObjectURL(ticketImgUrl);
+  ticketImgUrl = null;
+  ticketImgInline.removeAttribute('src');
+  ticketImgFull.removeAttribute('src');
+  ticketImgBox.classList.add('hidden');
+  imgOverlay.classList.add('hidden');
+  syncImgFab();
+}
+
+function openImgOverlay(){
+  ticketImgFull.style.width = '100%';
+  imgOverlay.classList.remove('hidden');
+  imgOverlay.scrollTop = 0;
+  syncImgFab();
+}
+function closeImgOverlay(){
+  imgOverlay.classList.add('hidden');
+  syncImgFab();
+}
+
+ticketImgInline.addEventListener('click', openImgOverlay);
+viewImgFab.addEventListener('click', openImgOverlay);
+document.getElementById('imgOverlayClose').addEventListener('click', closeImgOverlay);
+ticketImgFull.addEventListener('click', () => {
+  ticketImgFull.style.width = ticketImgFull.style.width === '100%' ? '230%' : '100%';
+});
+
+// show the floating button only while the appointment form is on screen
+new MutationObserver(syncImgFab).observe(formCard, { attributes: true, attributeFilter: ['class'] });
+
+// resetting the appointment form removes the image
+document.getElementById('resetBtn').addEventListener('click', clearTicketImage);
+document.getElementById('newBtn').addEventListener('click', clearTicketImage);
 </script>
 </body>
 </html>
